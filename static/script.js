@@ -30,15 +30,17 @@ function render(log) {
     ${st.map(c => `<div class="camel" style="background:${hex(c)}">🐪${c}</div>`).join("")}</div>`).join("");
   $("colorPick").innerHTML = S.colors.map(c => `<button class="swatch ${picked === c ? "sel" : ""}" style="background:${hex(c)}" data-c="${c}">${c}</button>`).join("");
   document.querySelectorAll(".swatch").forEach(b => b.onclick = () => { picked = b.dataset.c; render(); });
-  $("tickets").innerHTML = S.colors.map(c => `<div class="trow"><span class="tk" style="background:${hex(c)}">${c}</span>${S.leg_tickets[c].length ? S.leg_tickets[c].map(v => `<b>${v}</b>`).join(" / ") : '<span class="small">已拿完</span>'}</div>`).join("");
+  $("tickets").innerHTML = [["winner", "最贏"], ["loser", "最輸"]].map(([k, label]) => `<div class="small"><b>${label}</b></div>` +
+    S.colors.map(c => `<div class="trow"><span class="tk" style="background:${hex(c)}">${c}</span>${S.leg_tickets[k][c].length ? S.leg_tickets[k][c].map(v => `<b>${v}</b>`).join(" / ") : '<span class="small">已拿完</span>'}</div>`).join("")).join("");
   $("finalBets").innerHTML = `<div class="small">總冠軍：${S.final_bets.winner.map(b => esc(b.name)).join("、") || "無"}（${S.final_bets.winner.length} 張）</div>
     <div class="small">最後一名：${S.final_bets.loser.map(b => esc(b.name)).join("、") || "無"}（${S.final_bets.loser.length} 張）</div>`;
   $("players").innerHTML = S.players.map((p, i) => `<div class="player ${i === S.current && !S.over ? "now" : ""}">
     <span class="money">💰 ${p.money}</span><b>${esc(p.name)}</b>
-    <div class="small">分段賭票：${p.leg_tickets.map(([c, v]) => `<span class="tk" style="background:${hex(c)}">${c}${v}</span>`).join(" ") || "無"}</div>
+    <div class="small">分段賭票：${p.leg_tickets.map(([t, c, v]) => `<span class="tk" style="background:${hex(c)}">${t === "winner" ? "贏" : "輸"}${c}${v}</span>`).join(" ") || "無"}</div>
     <div class="small">金字塔圖板：${p.pyramids}　剩餘下注卡：${p.final_cards.map(c => `<span class="tk" style="background:${hex(c)}">${c}</span>`).join(" ")}</div></div>`).join("");
   const noColor = !picked || S.over;
-  $("legBtn").disabled = noColor || !S.leg_tickets[picked]?.length;
+  $("legWinBtn").disabled = noColor || !S.leg_tickets.winner[picked]?.length;
+  $("legLoseBtn").disabled = noColor || !S.leg_tickets.loser[picked]?.length;
   $("winBtn").disabled = $("loseBtn").disabled = noColor || !cur.final_cards.includes(picked);
   $("rollBtn").disabled = S.over;
   if (log) { $("log").innerHTML = log.map(l => `<li>${esc(l)}</li>`).join(""); $("log").scrollTop = 1e9; }
@@ -57,7 +59,8 @@ function toSetup() { $("result").classList.add("hidden"); $("game").classList.ad
 
 $("playerCount").onchange = nameInputs;
 $("startBtn").onclick = () => { picked = null; api("/api/new", {names: [...$("nameInputs").querySelectorAll("input")].map(i => i.value)}); };
-$("legBtn").onclick = () => api("/api/action", {action: "leg_bet", color: picked});
+$("legWinBtn").onclick = () => api("/api/action", {action: "leg_bet", color: picked, kind: "winner"});
+$("legLoseBtn").onclick = () => api("/api/action", {action: "leg_bet", color: picked, kind: "loser"});
 $("rollBtn").onclick = () => api("/api/action", {action: "roll"});
 $("winBtn").onclick = () => api("/api/action", {action: "final_bet", color: picked, kind: "winner"});
 $("loseBtn").onclick = () => api("/api/action", {action: "final_bet", color: picked, kind: "loser"});
