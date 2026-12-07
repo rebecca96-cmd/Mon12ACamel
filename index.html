@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>駱駝大賽</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header><h1>🐪 駱駝大賽</h1><button id="restartBtn" class="ghost hidden">重新開始</button></header>
+
+<section id="setup" class="card">
+  <h2>開始新遊戲</h2>
+  <label>玩家人數
+    <select id="playerCount"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
+  </label>
+  <div id="nameInputs"></div>
+  <button id="startBtn" class="primary">開始遊戲</button>
+  <p class="hint">規則：賽道 16 格，骰子 1～3 點。分段賽可押「最贏」或「最輸」，賭票 5/3/2 元，猜中得票面金額，猜錯 −1；總冠軍／最後一名下注依序 8/5/3/1 元，猜錯 −1。起始 3 元，金錢最低 0，每擲一次骰拿一塊金字塔圖板，分段結束每塊 +1。</p>
+</section>
+
+<main id="game" class="hidden">
+  <section class="card">
+    <div class="turnbar"><span id="turnInfo"></span><span id="diceInfo"></span></div>
+    <div id="track"></div>
+  </section>
+  <div class="grid">
+    <section class="card">
+      <h2>行動</h2>
+      <div class="field"><span>選擇駱駝：</span><div id="colorPick"></div></div>
+      <div class="actions">
+        <button id="legWinBtn" class="primary">押分段最贏</button>
+        <button id="legLoseBtn" class="primary">押分段最輸</button>
+        <button id="rollBtn" class="primary">擲骰（金字塔圖板）</button>
+        <button id="winBtn">押總冠軍</button>
+        <button id="loseBtn">押最後一名</button>
+      </div>
+      <p id="msg"></p>
+      <h3>剩餘分段賭票</h3><div id="tickets"></div>
+      <h3>終局下注</h3><div id="finalBets"></div>
+    </section>
+    <section class="card"><h2>玩家</h2><div id="players"></div></section>
+    <section class="card"><h2>紀錄</h2><ol id="log"></ol></section>
+  </div>
+</main>
+
+<div id="result" class="overlay hidden"><div class="card result">
+  <h2>🏆 遊戲結束</h2><div id="resultBody"></div>
+  <button id="againBtn" class="primary">再玩一局</button>
+  <button id="closeResult" class="ghost">查看棋盤</button>
+</div></div>
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

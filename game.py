@@ -43,7 +43,8 @@ def init_board(camels):
 
 
 def init_leg_tickets():
-    return {c: LEG_TICKET_VALUES.copy() for c in COLORS}
+    return {"winner": {c: LEG_TICKET_VALUES.copy() for c in COLORS},
+            "loser": {c: LEG_TICKET_VALUES.copy() for c in COLORS}}
 
 
 def init_game(names):
@@ -55,13 +56,16 @@ def init_game(names):
 
 
 # ===== 二、玩家動作（回傳 (成功與否, 訊息)） =====
-def action_leg_bet(game, player, color):
-    stack = game["leg_tickets"][color]
+def action_leg_bet(game, player, color, kind):
+    if kind not in ("winner", "loser"):
+        return False, "分段賽下注類型錯誤。"
+    label = "最贏" if kind == "winner" else "最輸"
+    stack = game["leg_tickets"][kind][color]
     if not stack:
-        return False, f"{color} 駱駝的分段賭票已拿完。"
+        return False, f"{color} 駱駝的「{label}」分段賭票已拿完。"
     value = stack.pop(0)
-    player["leg_tickets"].append([color, value])
-    return True, f"{player['name']} 拿了 {color} 駱駝 {value} 元分段賭票。"
+    player["leg_tickets"].append([kind, color, value])
+    return True, f"{player['name']} 押分段賽{label}：{color} 駱駝，賭票價值 {value} 元。"
 
 
 def action_roll_dice(game, player):
@@ -123,12 +127,14 @@ def is_leg_over(remaining_dice):
 
 
 def settle_leg(players, ranking):
-    logs = [f"--- 分段結算（第一 {ranking[0]}、第二 {ranking[1]}）---"]
+    logs = [f"--- 分段結算（最贏 {ranking[0]}、最輸 {ranking[-1]}）---"]
     for p in players:
-        for color, value in p["leg_tickets"]:
-            gain = value if color == ranking[0] else 1 if color == ranking[1] else -1
+        for bet_type, color, value in p["leg_tickets"]:
+            target = ranking[0] if bet_type == "winner" else ranking[-1]
+            label = "最贏" if bet_type == "winner" else "最輸"
+            gain = value if color == target else -1
             p["money"] = max(0, p["money"] + gain)
-            logs.append(f"{p['name']} {color}票({value}) → {gain:+d}")
+            logs.append(f"{p['name']} 押{label} {color}票({value}) → {gain:+d}")
     return logs
 
 

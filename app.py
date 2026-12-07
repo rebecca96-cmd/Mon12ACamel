@@ -47,7 +47,7 @@ def api_action():
     if act in ("leg_bet", "final_bet") and color not in g.COLORS:
         return reply(False, "請選擇駱駝顏色。", 400)
     if act == "leg_bet":
-        ok, msg = g.action_leg_bet(gm, player, color)
+        ok, msg = g.action_leg_bet(gm, player, color, kind)
     elif act == "roll":
         ok, msg = g.action_roll_dice(gm, player)
     elif act == "final_bet":
