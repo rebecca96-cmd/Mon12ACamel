@@ -21,6 +21,17 @@
 <main id="game" class="hidden">
   <section class="card">
     <div class="turnbar"><span id="turnInfo"></span><span id="diceInfo"></span></div>
+    <div id="stageWrap" class="hidden">
+      <div id="stage3d"></div>
+      <div class="viewbar">
+        <button class="view on" data-v="overview">全景</button>
+        <button class="view" data-v="follow">跟隨領先</button>
+        <button class="view" data-v="start">起點</button>
+        <button class="view" data-v="finish">終點</button>
+        <button class="view" data-v="top">俯瞰</button>
+        <button id="toggle2d" class="ghost">顯示 2D 棋盤</button>
+      </div>
+    </div>
     <div id="track"></div>
   </section>
   <div class="grid">

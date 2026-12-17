@@ -25,3 +25,4 @@ python app.py
 - `app.py`：Flask 伺服器與 JSON API（`POST /api/new`、`GET /api/state`、`POST /api/action`）
 - `game.py`：遊戲邏輯
 - `templates/index.html`、`static/style.css`、`static/script.js`：前端
+- `static/js/scene.js`、`static/vendor/three.module.js`：3D 賽道場景（three.js r160）。瀏覽器不支援 WebGL 時自動改用 2D 棋盤；畫面下方可切換視角或顯示 2D 棋盤

@@ -1,13 +1,40 @@
 const $ = id => document.getElementById(id);
-let S = null, picked = null;
+let S = null, picked = null, busy = false;
 
-async function api(url, body) {
-  const r = await fetch(url, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
-  const d = await r.json();
-  $("msg").textContent = d.ok ? "" : d.message;
-  if (d.state) { S = d.state; render(d.log); }
-  return d;
+// ===== 3D 場景（載入失敗或沒有 WebGL 時自動用 2D 棋盤）=====
+let scene3d = null, show2d = false;
+const sceneLoading = (async () => {
+  try {
+    const m = await import("/static/js/scene.js");
+    if (await m.initScene($("stage3d"))) { scene3d = m; $("stageWrap").classList.remove("hidden"); apply2d(); }
+  } catch (e) { console.warn("3D 場景載入失敗，使用 2D 棋盤", e); }
+})();
+function apply2d() {
+  $("track").classList.toggle("hidden", !!scene3d && !show2d);
+  $("toggle2d").textContent = show2d ? "隱藏 2D 棋盤" : "顯示 2D 棋盤";
 }
+// 把狀態交給 3D 場景；instant 表示直接擺好不播動畫（開新局、重新整理）
+async function sync3d(instant) {
+  await sceneLoading;
+  if (scene3d && S) await scene3d.updateScene(S, {instant});
+}
+
+async function api(url, body, instant = false) {
+  if (busy) return;
+  busy = true; lockActions();
+  try {
+    const r = await fetch(url, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+    const d = await r.json();
+    $("msg").textContent = d.ok ? "" : d.message;
+    if (d.state) { S = d.state; render(d.log); if (d.ok) await sync3d(instant); }
+    return d;
+  } finally {
+    busy = false;
+    if (S) { render(); if (S.over && !resultShown) showResult(); }
+  }
+}
+function lockActions() { ["legBtn", "rollBtn", "winBtn", "loseBtn"].forEach(id => $(id).disabled = true); }
+let resultShown = false;
 
 function nameInputs() {
   const n = +$("playerCount").value, box = $("nameInputs"), old = [...box.querySelectorAll("input")].map(i => i.value);
@@ -41,8 +68,8 @@ function render(log) {
   $("legBtn").disabled = noColor || !S.leg_tickets[picked]?.length;
   $("winBtn").disabled = $("loseBtn").disabled = noColor || !cur.final_cards.includes(picked);
   $("rollBtn").disabled = S.over;
+  if (busy) lockActions();
   if (log) { $("log").innerHTML = log.map(l => `<li>${esc(l)}</li>`).join(""); $("log").scrollTop = 1e9; }
-  if (S.over && log) showResult();
 }
 
 function showResult() {
@@ -51,12 +78,13 @@ function showResult() {
     <p>優勝：<b>${S.winners.map(esc).join("、")}</b></p>
     <table>${ps.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.name)}</td><td>💰 ${p.money}</td></tr>`).join("")}</table>`;
   $("result").classList.remove("hidden");
+  resultShown = true;
 }
 
 function toSetup() { $("result").classList.add("hidden"); $("game").classList.add("hidden"); $("setup").classList.remove("hidden"); }
 
 $("playerCount").onchange = nameInputs;
-$("startBtn").onclick = () => { picked = null; api("/api/new", {names: [...$("nameInputs").querySelectorAll("input")].map(i => i.value)}); };
+$("startBtn").onclick = () => { picked = null; resultShown = false; api("/api/new", {names: [...$("nameInputs").querySelectorAll("input")].map(i => i.value)}, true); };
 $("legBtn").onclick = () => api("/api/action", {action: "leg_bet", color: picked});
 $("rollBtn").onclick = () => api("/api/action", {action: "roll"});
 $("winBtn").onclick = () => api("/api/action", {action: "final_bet", color: picked, kind: "winner"});
@@ -64,4 +92,10 @@ $("loseBtn").onclick = () => api("/api/action", {action: "final_bet", color: pic
 $("restartBtn").onclick = $("againBtn").onclick = toSetup;
 $("closeResult").onclick = () => $("result").classList.add("hidden");
 nameInputs();
-fetch("/api/state").then(r => r.json()).then(d => { if (d.state) { S = d.state; render(d.log); } });
+document.querySelectorAll(".view").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".view").forEach(x => x.classList.remove("on")); b.classList.add("on");
+  if (scene3d) scene3d.setView(b.dataset.v);
+});
+$("toggle2d").onclick = () => { show2d = !show2d; apply2d(); };
+// 重新整理頁面時接回進行中的遊戲（已結束的不再跳結算視窗）
+fetch("/api/state").then(r => r.json()).then(d => { if (d.state) { S = d.state; resultShown = S.over; render(d.log); sync3d(true); } });

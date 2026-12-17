@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>駱駝大賽 — 3D 場景預覽</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #20150a; font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; color: #fff4dc; }
+  #stage { position: fixed; inset: 0; }
+  .bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+         background: rgba(40, 24, 8, .72); backdrop-filter: blur(6px); padding: 10px 12px; border-radius: 14px; max-width: calc(100% - 20px); }
+  .top { position: fixed; top: 12px; left: 12px; background: rgba(40, 24, 8, .72); padding: 8px 12px; border-radius: 12px; font-size: 14px; line-height: 1.5; max-width: 60vw; }
+  button { border: 0; border-radius: 10px; padding: 9px 14px; font: inherit; cursor: pointer; background: #f6d365; color: #3a2307; font-weight: 700; }
+  button.alt { background: #5b4126; color: #fff4dc; font-weight: 500; }
+  button.on { outline: 2px solid #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .sep { width: 1px; background: rgba(255,255,255,.2); margin: 0 4px; }
+  #fallback { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; font-size: 18px; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="top" id="info">載入中…</div>
+<div class="bar">
+  <button id="roll">擲骰（模擬一步）</button>
+  <button id="auto" class="alt">自動跑到終點</button>
+  <button id="reset" class="alt">重新開始</button>
+  <span class="sep"></span>
+  <button class="alt view on" data-v="overview">全景</button>
+  <button class="alt view" data-v="follow">跟隨領先</button>
+  <button class="alt view" data-v="start">起點</button>
+  <button class="alt view" data-v="finish">終點</button>
+  <button class="alt view" data-v="top">俯瞰</button>
+</div>
+<div id="fallback">此瀏覽器無法使用 WebGL。</div>
+
+<script type="module">
+import { initScene, updateScene, setView } from './js/scene.js';
+
+// 這裡的規則只是為了預覽：與 game.py 的疊放／背負規則相同
+const COLORS = ['紅', '藍', '綠', '黃'];
+const state = { board: [], remaining: [], over: false, ranking: [] };
+const shuffle = (a) => a.sort(() => Math.random() - 0.5);
+
+function reset() {
+  state.board = Array.from({ length: 20 }, () => []);
+  state.board[0] = shuffle(COLORS.slice());
+  state.remaining = COLORS.slice(); state.over = false; rank();
+}
+function rank() {
+  const r = [];
+  for (let p = 19; p >= 0; p--) r.push(...state.board[p].slice().reverse());
+  state.ranking = r;
+}
+function rollOnce() {
+  if (state.over) return null;
+  if (!state.remaining.length) state.remaining = COLORS.slice();
+  const color = state.remaining.splice((Math.random() * state.remaining.length) | 0, 1)[0];
+  const steps = 1 + ((Math.random() * 3) | 0);
+  let pos = state.board.findIndex((s) => s.includes(color));
+  const idx = state.board[pos].indexOf(color);
+  const moving = state.board[pos].slice(idx);
+  state.board[pos] = state.board[pos].slice(0, idx);
+  state.board[Math.min(pos + steps, 19)].push(...moving);
+  state.over = state.board.some((s, i) => i > 16 && s.length);
+  rank();
+  return `${color} 骰 ${steps} 點`;
+}
+
+const info = document.getElementById('info');
+let busy = false;
+async function step() {
+  if (busy || state.over) return;
+  busy = true;
+  const txt = rollOnce();
+  info.innerHTML = `${txt}<br>名次：${state.ranking.join(' > ')}${state.over ? '<br>🏆 終點！冠軍：' + state.ranking[0] : ''}`;
+  await updateScene(state);
+  busy = false;
+}
+
+const ok = await initScene(document.getElementById('stage'));
+if (!ok) { document.getElementById('fallback').style.display = 'flex'; }
+else {
+  reset(); await updateScene(state, { instant: true });
+  info.textContent = '拖曳旋轉、滾輪縮放；按「擲骰」看駱駝移動。';
+  window.__demo = { step, reset, state, updateScene };
+}
+document.getElementById('roll').onclick = step;
+document.getElementById('reset').onclick = async () => { reset(); await updateScene(state, { instant: true }); info.textContent = '已重新開始。'; };
+let auto = false;
+document.getElementById('auto').onclick = async (e) => {
+  auto = !auto; e.target.classList.toggle('on', auto);
+  while (auto && !state.over) { await step(); await new Promise((r) => setTimeout(r, 350)); }
+  auto = false; e.target.classList.remove('on');
+};
+document.querySelectorAll('.view').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('.view').forEach((x) => x.classList.remove('on')); b.classList.add('on'); setView(b.dataset.v);
+});
+</script>
+</body>
+</html>
